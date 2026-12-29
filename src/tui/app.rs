@@ -818,8 +818,8 @@ impl App {
                 if k.modifiers.contains(KeyModifiers::SHIFT) {
                     let page = self.terms.get(&sid).map_or(10, |t| t.rows as i32 - 2);
                     match k.code {
-                        KeyCode::PageUp => return self.scroll_term(sid, page),
-                        KeyCode::PageDown => return self.scroll_term(sid, -page),
+                        KeyCode::PageUp => return self.page_term(sid, KeyCode::PageUp, page),
+                        KeyCode::PageDown => return self.page_term(sid, KeyCode::PageDown, -page),
                         _ => {}
                     }
                 }
@@ -836,6 +836,22 @@ impl App {
     fn scroll_term(&mut self, sid: u32, by: i32) {
         if let Some(t) = self.terms.get_mut(&sid) {
             t.scroll(by);
+        }
+    }
+
+    /// Page keys. A full-screen agent has no history here, so the page key goes to the agent,
+    /// which scrolls its own view. On the normal screen the history is scrolled.
+    fn page_term(&mut self, sid: u32, code: KeyCode, by: i32) {
+        let full = self
+            .terms
+            .get(&sid)
+            .is_some_and(|t| t.screen().alternate_screen());
+        if full {
+            let k = KeyEvent::new(code, KeyModifiers::NONE);
+            let data = String::from_utf8_lossy(&keys::encode(&k, false)).into_owned();
+            self.ask(Cmd::Input { sid, data }, Pending::Nothing);
+        } else {
+            self.scroll_term(sid, by);
         }
     }
 
@@ -983,12 +999,12 @@ impl App {
             (_, 'z') => self.zoom = !self.zoom,
             (KeyCode::PageUp, _) => {
                 if let Some(s) = self.selected {
-                    self.scroll_term(s, 15)
+                    self.page_term(s, KeyCode::PageUp, 15)
                 }
             }
             (KeyCode::PageDown, _) => {
                 if let Some(s) = self.selected {
-                    self.scroll_term(s, -15)
+                    self.page_term(s, KeyCode::PageDown, -15)
                 }
             }
             // The next one waiting for an answer.

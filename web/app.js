@@ -460,6 +460,8 @@ function attach() {
 
 function openTerm(sid) {
   open = sid;
+  // The box holds text for the agent that was open before; start it empty for this one.
+  text.value = ''; sent = ''; text.style.height = 'auto';
   main.hidden = true; $('#nav').hidden = true; $('#term').hidden = false; $('#back').hidden = false;
   $('#screen').replaceChildren();
   term = new Terminal({ fontSize: 12, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', scrollback: 3000, cursorBlink: false, theme: { background: '#12141a', foreground: '#d8dee9' } });
@@ -518,19 +520,67 @@ function onFrame(buf) {
   } else term.write(body);
 }
 
+// Touch scrolling: xterm.js does not scroll on a phone by itself, so the finger movement is turned
+// into scrolled lines here. Moving the finger up shows the lines below (positive = down).
+// A full-screen agent has no history in the terminal, so it gets the wheel itself, as on a computer.
+function scrollTerm(lines) {
+  if (term.buffer.active.type !== 'alternate') return term.scrollLines(lines);
+  const n = Math.min(Math.abs(lines), 10);
+  if (term.modes.mouseTrackingMode !== 'none') {
+    send(`\x1b[<${lines > 0 ? 65 : 64};1;1M`.repeat(n));
+  } else {
+    const dir = lines > 0 ? 'B' : 'A';
+    send(`\x1b${term.modes.applicationCursorKeysMode ? 'O' : '['}${dir}`.repeat(n));
+  }
+}
+
+const screenEl = $('#screen');
+let touchY = null, touchRest = 0;
+screenEl.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; touchRest = 0; }, { passive: true });
+screenEl.addEventListener('touchmove', (e) => {
+  if (!term || touchY === null) return;
+  e.preventDefault();
+  const y = e.touches[0].clientY;
+  const line = screenEl.clientHeight / term.rows;
+  touchRest += touchY - y;
+  touchY = y;
+  const lines = Math.trunc(touchRest / line);
+  if (lines) { scrollTerm(lines); touchRest -= lines * line; }
+}, { passive: false });
+screenEl.addEventListener('touchend', () => { touchY = null; });
+
 let sizeTimer;
 new ResizeObserver(() => { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => open && claim(), 200); }).observe($('#screen'));
 
 const text = $('#text');
-text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight + 2}px`; });
+// What the agent has already received from the box. Typed characters go one by one, as keystrokes,
+// so the agent sees typing and shows its command hints (for example after "/").
+let sent = '';
+function typeSync(e) {
+  if (e?.isComposing) return;
+  const a = Array.from(sent), b = Array.from(text.value);
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  const ins = b.slice(p).join('');
+  for (let i = p; i < a.length; i++) send('\x7f');
+  // A paste goes whole, in brackets, so the agent does not take its line breaks for Enter.
+  if (e?.inputType?.startsWith('insertFromPaste') && ins) {
+    const body = ins.replaceAll('\x1b[201~', '');
+    send(term?.modes.bracketedPasteMode ? `\x1b[200~${body}\x1b[201~` : body.replace(/\n/g, ' '));
+  } else {
+    for (const ch of b.slice(p)) send(ch);
+  }
+  sent = text.value;
+}
+text.addEventListener('input', (e) => {
+  text.style.height = 'auto'; text.style.height = `${text.scrollHeight + 2}px`;
+  typeSync(e);
+});
+text.addEventListener('compositionend', () => typeSync());
 $('#say').addEventListener('submit', (e) => {
   e.preventDefault();
-  const t = text.value;
-  text.value = ''; text.style.height = 'auto';
-  if (!t) return send('\r');
-  // The paste goes whole, then Enter separately: otherwise the agent takes it for a line break.
-  send(term.modes.bracketedPasteMode ? `\x1b[200~${t}\x1b[201~` : t.replace(/\n/g, ' '));
-  setTimeout(() => send('\r'), 120);
+  text.value = ''; sent = ''; text.style.height = 'auto';
+  send('\r');
 });
 
 loadLang().then(() => { go('agents'); connect(); });

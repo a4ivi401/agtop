@@ -164,10 +164,20 @@ fn builtin_agents() -> Vec<AgentDef> {
     ]
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WebNetwork {
+    /// The local network of this computer, usually the home Wi-Fi.
+    Wifi,
+    Tailscale,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WebConfig {
-    /// Address to use instead of the detected Tailscale one. Needed for debugging.
+    /// Which network the phone comes from.
+    pub network: WebNetwork,
+    /// Address to use instead of the detected one. Needed for debugging.
     pub bind: Option<String>,
     pub port: u16,
 }
@@ -175,6 +185,7 @@ pub struct WebConfig {
 impl Default for WebConfig {
     fn default() -> Self {
         Self {
+            network: WebNetwork::Wifi,
             bind: None,
             port: 7717,
         }

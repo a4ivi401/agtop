@@ -38,7 +38,7 @@ enum Command {
     Ls,
     /// Limits of the installed agents
     Limits,
-    /// Phone access over Tailscale: address and QR code
+    /// Phone access: address and QR code
     Web {
         /// Turn access off
         #[arg(long)]
@@ -79,7 +79,7 @@ fn cli() -> clap::Command {
         .mut_subcommand("ls", |c| c.about(t!("List running agents")))
         .mut_subcommand("limits", |c| c.about(t!("Limits of the installed agents")))
         .mut_subcommand("web", |c| {
-            c.about(t!("Phone access over Tailscale: address and QR code"))
+            c.about(t!("Phone access: address and QR code"))
                 .mut_arg("off", |a| a.help(t!("Turn access off")))
         })
         .mut_subcommand("lang", |c| {
@@ -212,7 +212,8 @@ async fn phone(on: bool) -> Result<()> {
         println!("\x1b[30;107m{row}\x1b[m");
     }
     println!(
-        "\n{link}\n\n{}",
+        "\n{link}\n\n{}\n{}",
+        web::hint(&url),
         t!("The link gives full access to the agents, do not forward it.")
     );
     Ok(())
