@@ -156,3 +156,27 @@ fn style(c: &vt100::Cell) -> Style {
         .bg(color(c.bgcolor()))
         .add_modifier(m)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scroll_shows_history() {
+        let mut t = Term::new();
+        let text: String = (0..100).map(|i| format!("line {i}\r\n")).collect();
+        t.feed(FRAME_DATA, text.as_bytes());
+        let top = |t: &Term| t.screen().contents_between(0, 0, 0, 6);
+        let before = top(&t);
+        t.scroll(10);
+        assert_eq!(t.scrolled(), 10);
+        assert_ne!(top(&t), before, "scrolling did not change the visible rows");
+        // A size frame with the same size comes often; it must not drop the position.
+        t.feed(FRAME_SIZE, &[80, 0, 24, 0]);
+        assert_eq!(
+            t.scrolled(),
+            10,
+            "same-size frame reset the scroll position"
+        );
+    }
+}
