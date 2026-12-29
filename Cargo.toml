@@ -3,6 +3,7 @@ name = "agtop"
 version = "0.2.0"
 edition = "2021"
 description = "Run and monitor AI agents on one screen"
+license = "MIT"
 
 [dependencies]
 anyhow = "1.0.105"

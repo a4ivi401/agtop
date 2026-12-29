@@ -1,82 +1,166 @@
-# agtop
+<div align="center">
 
-Несколько ИИ-агентов на одном экране: Claude, Antigravity, Codex, OpenCode, Gemini, Qwen, Cursor и любые свои. Видно, кто работает, кто ждёт ответа, что изменено, какие ветки конфликтуют и сколько осталось лимита. С телефона всё то же доступно через Tailscale.
+# ◆ agtop
 
-## Установка
+**Run and monitor all your AI coding agents on one screen, or from your phone.**
 
-Нужны Rust и git 2.38 или новее. Работает на macOS, на Linux не проверялось.
+![Version](https://img.shields.io/badge/version-0.2.0-f0a868?style=flat-square)
+![Rust](https://img.shields.io/badge/built_with-Rust-d97757?style=flat-square&logo=rust&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-macOS-7ab0f5?style=flat-square&logo=apple&logoColor=white)
+![Interface](https://img.shields.io/badge/interface-terminal_%2B_phone-8ccf8a?style=flat-square)
+![Tailscale](https://img.shields.io/badge/remote-Tailscale-c792ea?style=flat-square&logo=tailscale&logoColor=white)
+![Languages](https://img.shields.io/badge/languages-16-f2cc60?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6fd6d0?style=flat-square)](LICENSE)
+
+[Install](#install) · [Quick start](#quick-start) · [Phone](#phone) · [Limits](#limits) · [Configuration](#configuration)
+
+<img src="docs/agents.png" alt="Three agents side by side: Claude is working, Codex needs an answer, Antigravity is idle" width="900">
+
+</div>
+
+agtop runs Claude, Antigravity, Codex, OpenCode, Gemini, Qwen, Cursor or any other command-line agent in live terminals. It shows who is working, who is waiting for you, what has changed and which branches will conflict.
+
+## Features
+
+- **Live terminals.** Agents keep running in the background after you close the screen.
+- **Clear status.** Each agent is working, idle, exited or waiting for your answer. Press `g` to jump to the next one waiting.
+- **Separate branches.** Start an agent in the shared folder, or give it a branch and project copy of its own.
+- **Early conflict warnings.** agtop compares every pair of recent branches, uncommitted edits included, without touching your files.
+- **Files and diffs.** Browse the project tree and view a file with or without changes. Code is highlighted and Markdown is formatted.
+- **Limits in one place.** See how much of each agent's limit is used and when it resets.
+- **Phone access.** Scan a QR code to answer agents, read diffs and merge branches.
+
+## Install
+
+You need [Rust](https://rustup.rs) and git 2.38 or newer. agtop is developed on macOS; Linux is untested.
+
+From the project folder, run:
 
 ```bash
 cargo install --path . --locked
 ```
 
-## Первый запуск
+## Quick start
 
 ```bash
-cd мой-проект
+cd my-project
 agtop
 ```
 
-`n` запускает агента, `Enter` передаёт ему клавиатуру, `Ctrl+Q` возвращает её обратно. `?` показывает все клавиши, они работают и в русской, и в украинской раскладке.
-
-Клавиша `q` закрывает только экран. Агенты продолжают работать в фоне, следующий запуск `agtop` покажет их снова. Полностью всё останавливает `agtop stop`.
-
-## Что где
-
-| Экран | Что показывает |
+| Key | Action |
 |---|---|
-| 1 Агенты | живые терминалы плитками, `z` раскрывает один на весь экран |
-| 2 Файлы | дерево с изменениями; `d` переключает файл и правки, `u` показывает правки внутри всего файла, `b` сравнивает с основной веткой, Markdown сразу оформлен |
-| 3 Ветки | состояние веток словами, что с чем конфликтует, история; `Enter` на пересечении открывает место конфликта |
-| 4 Лимиты | расход по каждому агенту и время обновления |
+| `n` | start a new agent |
+| `Enter` | type to the selected agent |
+| `Ctrl+Q` | return from the agent to agtop |
+| `g` | go to the agent waiting for an answer |
+| `1` `2` `3` `4` | agents, files, branches, limits |
+| `?` | show all keys |
+| `q` | close the screen; agents keep working |
 
-Нового агента можно запустить в общей папке или в отдельной ветке с собственной копией проекта. Второй вариант предлагается сам, если в проекте уже кто-то работает. Конфликты ищутся и в незакоммиченных правках, рабочие файлы при этом не меняются.
+Hotkeys also work in Russian and Ukrainian keyboard layouts.
 
-## Телефон
+<details>
+<summary><b>Commands</b></summary>
 
-1. Включите Tailscale на компьютере и телефоне.
-2. Нажмите `w`, затем `Enter`, и отсканируйте код. Из командной строки то же делает `agtop web`.
-
-Страница открывается только внутри вашей сети Tailscale и только с ключом из кода. Ключ даёт полный доступ к агентам. Чтобы сменить его, выполните `agtop stop` и удалите `~/.agtop/token`.
-
-## Лимиты
-
-| Агент | Источник |
+| Command | Action |
 |---|---|
-| Claude | сервер Anthropic, вход берётся из связки ключей. Адрес неофициальный и может измениться |
-| Antigravity | команда `agy usage` |
-| Codex | сервер ChatGPT (адрес неофициальный) или журнал последнего разговора |
-| OpenCode | расход из локальной базы, лимит ключа OpenRouter |
+| `agtop [folder]` | open the interface |
+| `agtop ls` | list running agents |
+| `agtop limits` | show agent limits |
+| `agtop web` | turn on phone access and show the QR code; `--off` turns it off |
+| `agtop lang [code]` | show or change the interface language |
+| `agtop stop` | stop the background process and all agents |
 
-Вход читается в момент запроса и уходит только своему провайдеру. Запросы к серверам отключает `limits_online = false`.
+</details>
 
-## Язык
+## Branches and conflicts
 
-Язык берётся из настроек системы. Сменить его можно тремя способами: клавишей `L` или щелчком по коду языка справа вверху, списком на странице телефона (раздел «Агенты») или командой `agtop lang de`. Команда `agtop lang` показывает все языки.
+The branches screen explains each branch in plain words and lists what overlaps. Press `Enter` on a conflict to see the exact lines.
 
-Есть английский, испанский, португальский, французский, немецкий, итальянский, польский, украинский, русский, турецкий, индонезийский, вьетнамский, китайский (упрощённый и традиционный), японский и корейский. Язык один для компьютера и телефона, выбор запоминается.
+<table>
+<tr>
+<td width="50%"><img src="docs/branches.png" alt="Branch list with two branches in conflict"></td>
+<td width="50%"><img src="docs/conflict.png" alt="The conflicting lines of both branches"></td>
+</tr>
+</table>
 
-## Настройки
+You can also commit, create branches and merge from here. A merge starts only if a trial run is clean and the target has no uncommitted changes. agtop never runs forced git operations.
 
-Файл `~/.agtop/config.toml`, все поля необязательные. Изменения действуют после `agtop stop`.
+In the files screen, `d` switches between the file and its changes, `u` shows changes within the whole file, and `b` compares with the base branch.
+
+## Phone
+
+<div align="center">
+<img src="docs/phone-agents.png" alt="Agent list on a phone" width="260">
+&nbsp;&nbsp;&nbsp;
+<img src="docs/phone-terminal.png" alt="Answering an agent from a phone" width="260">
+</div>
+
+1. Turn on [Tailscale](https://tailscale.com) on the computer and the phone.
+2. In agtop, press `w`, then `Enter`.
+3. Scan the QR code.
+
+> [!WARNING]
+> The code gives full access to your agents, so do not share it. To replace the key, run `agtop stop` and delete `~/.agtop/token`.
+
+By default, the page is served only on your Tailscale address and requires the key from the code.
+
+## Limits
+
+| Agent | Source |
+|---|---|
+| Claude | Anthropic server, using the login saved on this computer ¹ |
+| Antigravity | `agy usage` command |
+| Codex | ChatGPT server ¹, or the log of the last conversation |
+| OpenCode | spending from the local database and the OpenRouter key limit |
+
+¹ Unofficial address that may change. If a limit cannot be read, agtop shows an error instead of 0%.
+
+Logins are read only when needed and sent only to their own provider. Set `limits_online = false` to turn server requests off.
+
+## Languages
+
+English, Español, Português, Français, Deutsch, Italiano, Polski, Українська, Русский, Türkçe, Bahasa Indonesia, Tiếng Việt, 简体中文, 繁體中文, 日本語, 한국어.
+
+agtop follows your system language. Press `L` to change it, pick one on the phone page, or run `agtop lang de`.
+
+## Configuration
+
+Settings live in `~/.agtop/config.toml`. Every field is optional, and changes apply after `agtop stop`.
 
 ```toml
-leave_key = "q"                              # Ctrl+Q возвращает клавиатуру
-copy_to_worktree = [".env", ".env.local"]    # копируются, только если git их игнорирует
-limits_interval = 300                        # секунды
+leave_key = "q"                              # Ctrl+Q returns from the agent
+copy_to_worktree = [".env", ".env.local"]    # copied only if git ignores them
+limits_interval = 300                        # seconds
 limits_online = true
 
 [web]
 port = 7717
 
-# Свой агент. С id встроенного меняются только указанные поля.
+# Your own agent. With a built-in id, only the given fields change.
 [[agents]]
 id = "aider"
 name = "Aider"
 command = "aider"
 prompt_args = ["--message", "{}"]
 color = "#14b014"
-waiting = ["(Y)es/(N)o"]                     # фразы, по которым видно, что агент ждёт ответа
+waiting = ["(Y)es/(N)o"]                     # phrases that mean it needs an answer
 ```
 
-Логотипы принадлежат их владельцам. Для терминала на телефоне используется xterm.js (MIT, `web/vendor/LICENSE-xterm`).
+## Development
+
+```bash
+cargo test
+cargo clippy --all-targets
+cargo fmt
+```
+
+Set `AGTOP_HOME` to a short temporary path to try changes without affecting your running agents. Translations are in `locales/`; a test checks that none are missing.
+
+## License
+
+[MIT](LICENSE)
+
+## Credits
+
+Built with [ratatui](https://ratatui.rs) and [xterm.js](https://xtermjs.org) (MIT, see `web/vendor/LICENSE-xterm`). Agent names and logos belong to their owners. The screenshots show a demo project with scripted agents and sample limits.
