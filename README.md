@@ -33,13 +33,23 @@ agtop runs Claude, Antigravity, Codex, OpenCode, Gemini, Qwen, Cursor or any oth
 
 ## Install
 
-You need [Rust](https://rustup.rs) and git 2.38 or newer. agtop is developed on macOS; Linux is untested.
+You need git 2.38 or newer. agtop is developed on macOS; Linux is untested.
 
-From the project folder, run:
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install a4ivi401/tap/agtop
+```
+
+Use the full name: Homebrew does not load formulas from third-party taps by a short name until you trust them. agtop is built on your computer, which takes about a minute.
+
+From source, with [Rust](https://rustup.rs) installed, run in the project folder:
 
 ```bash
 cargo install --path . --locked
 ```
+
+After an update, run `agtop stop` and start agtop again. This stops all running agents; press `r` to continue a conversation.
 
 ## Quick start
 
