@@ -332,5 +332,14 @@
  "Continue": "Riprendi",
  "Back": "Indietro",
  "Message to the agent": "Messaggio all’agente",
- "Send": "Invia"
+ "Send": "Invia",
+ "drag": "trascina",
+ "select text and copy it": "seleziona il testo e copialo",
+ "open the link": "apri il link",
+ "Cmd+click": "Cmd+clic",
+ "Ctrl+click": "Ctrl+clic",
+ "Copied": "Copiato",
+ "Link copied": "Link copiato",
+ "Opening {url}": "Apertura di {url}",
+ "could not open the link: {error}": "impossibile aprire il link: {error}"
 }

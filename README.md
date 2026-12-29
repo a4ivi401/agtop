@@ -27,6 +27,7 @@ agtop runs Claude, Antigravity, Codex, OpenCode, Gemini, Qwen, Cursor or any oth
 - **Separate branches.** Start an agent in the shared folder, or give it a branch and project copy of its own.
 - **Early conflict warnings.** agtop compares every pair of recent branches, uncommitted edits included, without touching your files.
 - **Files and diffs.** Browse the project tree and view a file with or without changes. Code is highlighted and Markdown is formatted.
+- **Selection and links.** Drag to select text; it is copied when you release the button. Cmd+click opens a link, even one broken over several lines.
 - **Limits in one place.** See how much of each agent's limit is used and when it resets.
 - **Phone access.** Scan a QR code to answer agents, read diffs and merge branches.
 
@@ -54,10 +55,14 @@ agtop
 | `Ctrl+Q` | return from the agent to agtop |
 | `g` | go to the agent waiting for an answer |
 | `1` `2` `3` `4` | agents, files, branches, limits |
+| drag | select text and copy it; double-click takes a word, triple-click a line |
+| `Cmd`+click | open a link (`Ctrl`+click on Linux) |
 | `?` | show all keys |
 | `q` | close the screen; agents keep working |
 
 Hotkeys also work in Russian and Ukrainian keyboard layouts.
+
+If your terminal keeps Cmd+click for itself, Option+click and Ctrl+click also open links. Over SSH, agtop copies the link instead, because the browser is on your side.
 
 <details>
 <summary><b>Commands</b></summary>

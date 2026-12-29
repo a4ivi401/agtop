@@ -1,5 +1,6 @@
 //! File content for viewing: code, Markdown, diff, conflict.
 
+use super::select::Row;
 use super::theme;
 use crate::{highlight, markdown};
 use ratatui::style::{Color, Modifier, Style};
@@ -70,6 +71,39 @@ impl Doc {
             self.cache = Some((width, l));
         }
         &self.cache.as_ref().unwrap().1
+    }
+
+    /// Drawn lines as text with columns, for selection and links.
+    pub fn rows(&self, from: usize, to: usize) -> Vec<Row> {
+        let Some((width, lines)) = &self.cache else {
+            return vec![];
+        };
+        let to = to.min(lines.len());
+        let row = |l: &Line| {
+            let first = l.spans.first().map_or(0, |s| s.width() as u16);
+            let from = match &self.body {
+                Body::Code(_) => first,
+                // Titles and notes consist of one part and have no line numbers.
+                Body::Diff(_) if l.spans.len() > 1 => first,
+                Body::Conflict(_) if l.spans.len() > 1 => first + l.spans[1].width() as u16,
+                Body::Markdown(_) => 2,
+                _ => 0,
+            };
+            let mut col = 0;
+            let cells = l.styled_graphemes(Style::new()).map(|g| {
+                let at = col;
+                col += Span::raw(g.symbol).width() as u16;
+                (at, g.symbol.to_string())
+            });
+            Row {
+                cells: cells.collect(),
+                wrapped: false,
+                from,
+                edge: matches!(self.body, Body::Markdown(_))
+                    .then(|| width.saturating_sub(4).min(110) + 2),
+            }
+        };
+        lines[from.min(to)..to].iter().map(row).collect()
     }
 
     pub fn scroll_by(&mut self, by: i64) {

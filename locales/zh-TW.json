@@ -332,5 +332,14 @@
  "Continue": "繼續",
  "Back": "返回",
  "Message to the agent": "給代理的訊息",
- "Send": "傳送"
+ "Send": "傳送",
+ "drag": "拖曳",
+ "select text and copy it": "選取文字並複製",
+ "open the link": "開啟連結",
+ "Cmd+click": "Cmd+點擊",
+ "Ctrl+click": "Ctrl+點擊",
+ "Copied": "已複製",
+ "Link copied": "已複製連結",
+ "Opening {url}": "正在開啟 {url}",
+ "could not open the link: {error}": "無法開啟連結：{error}"
 }

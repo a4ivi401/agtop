@@ -8,6 +8,8 @@ pub const MUTED: Color = Color::Rgb(0x7a, 0x84, 0x96);
 pub const LINE: Color = Color::Rgb(0x39, 0x41, 0x50);
 pub const BAR_BG: Color = Color::Rgb(0x1a, 0x1e, 0x27);
 pub const SELECT_BG: Color = Color::Rgb(0x2b, 0x33, 0x42);
+/// Text selected with the mouse.
+pub const MARK_BG: Color = Color::Rgb(0x3b, 0x55, 0x82);
 pub const CODE_BG: Color = Color::Rgb(0x1c, 0x21, 0x2b);
 pub const ACCENT: Color = Color::Rgb(0xf0, 0xa8, 0x68);
 pub const BLUE: Color = Color::Rgb(0x7a, 0xb0, 0xf5);

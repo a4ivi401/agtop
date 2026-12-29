@@ -332,5 +332,14 @@
  "Continue": "Lanjutkan",
  "Back": "Kembali",
  "Message to the agent": "Pesan untuk agen",
- "Send": "Kirim"
+ "Send": "Kirim",
+ "drag": "seret",
+ "select text and copy it": "pilih teks dan salin",
+ "open the link": "buka tautan",
+ "Cmd+click": "Cmd+klik",
+ "Ctrl+click": "Ctrl+klik",
+ "Copied": "Disalin",
+ "Link copied": "Tautan disalin",
+ "Opening {url}": "Membuka {url}",
+ "could not open the link: {error}": "tidak dapat membuka tautan: {error}"
 }
