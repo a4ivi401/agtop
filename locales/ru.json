@@ -334,5 +334,14 @@
  "Continue": "Продолжить",
  "Back": "Назад",
  "Message to the agent": "Сообщение агенту",
- "Send": "Отправить"
+ "Send": "Отправить",
+ "drag": "протянуть",
+ "select text and copy it": "выделить текст и скопировать",
+ "open the link": "открыть ссылку",
+ "Cmd+click": "Cmd+щелчок",
+ "Ctrl+click": "Ctrl+щелчок",
+ "Copied": "Скопировано",
+ "Link copied": "Ссылка скопирована",
+ "Opening {url}": "Открываю {url}",
+ "could not open the link: {error}": "не удалось открыть ссылку: {error}"
 }

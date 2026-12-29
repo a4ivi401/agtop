@@ -334,5 +334,14 @@
  "Continue": "Devam et",
  "Back": "Geri",
  "Message to the agent": "Ajana mesaj",
- "Send": "Gönder"
+ "Send": "Gönder",
+ "drag": "sürükle",
+ "select text and copy it": "metni seç ve kopyala",
+ "open the link": "bağlantıyı aç",
+ "Cmd+click": "Cmd+tık",
+ "Ctrl+click": "Ctrl+tık",
+ "Copied": "Kopyalandı",
+ "Link copied": "Bağlantı kopyalandı",
+ "Opening {url}": "{url} açılıyor",
+ "could not open the link: {error}": "bağlantı açılamadı: {error}"
 }

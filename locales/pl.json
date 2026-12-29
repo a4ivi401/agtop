@@ -334,5 +334,14 @@
  "Continue": "Wznów",
  "Back": "Wstecz",
  "Message to the agent": "Wiadomość do agenta",
- "Send": "Wyślij"
+ "Send": "Wyślij",
+ "drag": "przeciągnij",
+ "select text and copy it": "zaznacz tekst i skopiuj",
+ "open the link": "otwórz link",
+ "Cmd+click": "Cmd+klik",
+ "Ctrl+click": "Ctrl+klik",
+ "Copied": "Skopiowano",
+ "Link copied": "Skopiowano link",
+ "Opening {url}": "Otwieranie {url}",
+ "could not open the link: {error}": "nie udało się otworzyć linku: {error}"
 }

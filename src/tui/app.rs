@@ -1,6 +1,7 @@
 //! Interface state and reaction to events.
 
 use super::keys;
+use super::select::{self, Point, Selection, Target, Unit};
 use super::term::Term;
 use super::viewer::{Body, Doc};
 use crate::i18n;
@@ -148,6 +149,7 @@ pub struct Toast {
 pub struct Areas {
     pub tabs: Vec<(Rect, View)>,
     pub tiles: Vec<(Rect, u32)>,
+    pub links: Vec<(Rect, String)>,
     pub side: Vec<(Rect, u32)>,
     pub tree: Rect,
     pub tree_top: usize,
@@ -157,6 +159,22 @@ pub struct Areas {
     pub graph: Rect,
     pub lang: Rect,
 }
+
+/// The left button is held over a terminal or a document.
+struct Press {
+    target: Target,
+    at: Position,
+    /// Text under the button when it was pressed.
+    word: (Point, Point),
+    unit: Unit,
+    dragged: bool,
+    /// The agent was already selected.
+    same: bool,
+    link: Option<String>,
+}
+
+/// Output kept back while text is being selected, at most this much.
+const MAX_HELD: usize = 4 << 20;
 
 pub struct App {
     pub state: State,
@@ -174,6 +192,14 @@ pub struct App {
     pub dirty: bool,
     pub bell: bool,
     pub quit: bool,
+    pub sel: Option<Selection>,
+    pub hover: Position,
+    /// Text for the clipboard and a link to open.
+    pub copy: Option<String>,
+    pub open: Option<String>,
+    press: Option<Press>,
+    last_click: Option<(Instant, Position, u8)>,
+    held: Vec<(u32, u8, Vec<u8>)>,
     pub leave_key: char,
     pub outbox: Vec<(Cmd, Pending)>,
     pub pending: HashMap<u64, Pending>,
@@ -201,6 +227,13 @@ impl App {
             dirty: true,
             bell: false,
             quit: false,
+            sel: None,
+            hover: Position::default(),
+            copy: None,
+            open: None,
+            press: None,
+            last_click: None,
+            held: vec![],
             leave_key: keys::latin(leave_key).to_ascii_lowercase(),
             outbox: vec![],
             pending: HashMap::new(),
@@ -251,6 +284,18 @@ impl App {
 
     pub fn frame(&mut self, b: &[u8]) {
         if let Some((sid, kind, data)) = decode_frame(b) {
+            // The text must not run away from under the mouse.
+            if self
+                .press
+                .as_ref()
+                .is_some_and(|p| p.target == Target::Term(sid))
+            {
+                self.held.push((sid, kind, data.to_vec()));
+                if self.held.iter().map(|h| h.2.len()).sum::<usize>() > MAX_HELD {
+                    self.end_press();
+                }
+                return;
+            }
             if let Some(t) = self.terms.get_mut(&sid) {
                 t.feed(kind, data);
                 self.dirty |= self.view == View::Agents;
@@ -686,6 +731,7 @@ impl App {
 
     pub fn tick(&mut self) {
         self.tick += 1;
+        self.drag_past_edge();
         let busy = self
             .state
             .sessions
@@ -795,6 +841,18 @@ impl App {
 
     fn key(&mut self, k: KeyEvent) {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        // Some terminals pass Cmd+C on when they have nothing selected themselves.
+        if k.modifiers.contains(KeyModifiers::SUPER)
+            && matches!(k.code, KeyCode::Char(c) if keys::latin(c) == 'c')
+        {
+            self.copy = self.sel.as_ref().and_then(|s| s.text.clone());
+            if self.copy.is_some() {
+                self.say(t!("Copied"), false);
+            }
+            return;
+        }
+        self.end_press();
+        self.sel = None;
         if self.modal.is_some() {
             return self.modal_key(k);
         }
@@ -1483,20 +1541,262 @@ impl App {
         self.modal = Some(modal);
     }
 
+    fn doc(&mut self) -> Option<&mut Doc> {
+        match &mut self.modal {
+            Some(Modal::Doc(d)) => Some(d),
+            Some(_) => None,
+            None => self.files.doc.as_mut(),
+        }
+    }
+
+    fn area_of(&self, t: Target) -> Option<Rect> {
+        match t {
+            Target::Term(sid) => self.areas.tiles.iter().find(|a| a.1 == sid).map(|a| a.0),
+            Target::Doc => Some(self.areas.doc).filter(|r| !r.is_empty()),
+        }
+    }
+
+    pub fn rows_of(&mut self, t: Target, from: usize, to: usize) -> Vec<select::Row> {
+        match t {
+            Target::Term(sid) => self
+                .terms
+                .get_mut(&sid)
+                .map(|t| t.lines(from, to))
+                .unwrap_or_default(),
+            Target::Doc => self.doc().map(|d| d.rows(from, to)).unwrap_or_default(),
+        }
+    }
+
+    pub fn selected_text(&mut self, t: Target, a: Point, b: Point) -> String {
+        let rows = self.rows_of(t, a.line, b.line.saturating_add(1));
+        select::text(&rows, a, b)
+    }
+
+    fn target_at(&self, at: Position) -> Option<Target> {
+        if self.modal.is_none() && self.view == View::Agents {
+            let t = self.areas.tiles.iter().find(|(r, _)| r.contains(at));
+            return t.map(|t| Target::Term(t.1));
+        }
+        self.areas.doc.contains(at).then_some(Target::Doc)
+    }
+
+    /// Place in the text under the mouse. Outside the area the nearest one is taken.
+    fn point_at(&mut self, t: Target, at: Position) -> Option<Point> {
+        let r = self.area_of(t).filter(|r| !r.is_empty())?;
+        let x = at.x.clamp(r.x, r.right() - 1) - r.x;
+        let y = at.y.clamp(r.y, r.bottom() - 1) - r.y;
+        let (top, shift) = match t {
+            Target::Term(sid) => (self.terms.get(&sid)?.top(r.height), 0),
+            Target::Doc => self.doc().map(|d| (d.scroll, d.shift.min(5000)))?,
+        };
+        Some(Point {
+            line: top + y as usize,
+            col: x + shift as u16,
+        })
+    }
+
+    fn unit_at(&mut self, t: Target, p: Point, unit: Unit) -> (Point, Point) {
+        let rows = self.rows_of(t, p.line, p.line + 1);
+        let (a, b) = rows
+            .first()
+            .map_or((p.col, p.col), |r| select::around(r, p.col, unit));
+        (Point { col: a, ..p }, Point { col: b, ..p })
+    }
+
+    fn link_at(&self, at: Position) -> Option<String> {
+        let l = self.areas.links.iter().find(|(r, _)| r.contains(at));
+        l.map(|l| l.1.clone())
+    }
+
+    fn open_link(&mut self, url: String) {
+        if select::can_open() {
+            self.say(t!("Opening {url}", url = url), false);
+            self.open = Some(url);
+        } else {
+            self.say(t!("Link copied"), false);
+            self.copy = Some(url);
+        }
+    }
+
+    fn press(&mut self, target: Target, at: Position) {
+        let n = match self.last_click {
+            Some((t, p, n)) if p == at && t.elapsed() < Duration::from_millis(400) => n % 3 + 1,
+            _ => 1,
+        };
+        self.last_click = Some((Instant::now(), at, n));
+        let unit = [Unit::Cell, Unit::Word, Unit::Line][n as usize - 1];
+        let Some(p) = self.point_at(target, at) else {
+            return;
+        };
+        let word = self.unit_at(target, p, unit);
+        if unit != Unit::Cell {
+            self.sel = Some(Selection {
+                target,
+                start: word.0,
+                end: word.1,
+                text: None,
+            });
+        }
+        self.press = Some(Press {
+            target,
+            at,
+            word,
+            unit,
+            dragged: false,
+            same: target == self.selected.map_or(Target::Doc, Target::Term),
+            link: self.link_at(at).filter(|_| select::cmd_held()),
+        });
+        if let Target::Term(sid) = target {
+            if self.selected != Some(sid) {
+                self.selected = Some(sid);
+                self.typing = false;
+            }
+        }
+    }
+
+    fn drag(&mut self, at: Position) {
+        let Some((target, unit, (a, b))) = self.press.as_mut().and_then(|p| {
+            p.dragged |= p.at != at;
+            p.at = at;
+            p.dragged.then_some((p.target, p.unit, p.word))
+        }) else {
+            return;
+        };
+        let Some(p) = self.point_at(target, at) else {
+            return;
+        };
+        let (c, d) = self.unit_at(target, p, unit);
+        self.sel = Some(Selection {
+            target,
+            start: a.min(c),
+            end: b.max(d),
+            text: None,
+        });
+        self.dirty = true;
+    }
+
+    /// Scrolls while the mouse is held at the edge of the text.
+    fn drag_past_edge(&mut self) {
+        let Some((target, at)) = self
+            .press
+            .as_ref()
+            .filter(|p| p.dragged)
+            .map(|p| (p.target, p.at))
+        else {
+            return;
+        };
+        let Some(r) = self.area_of(target) else {
+            return;
+        };
+        let up = match at.y {
+            y if y < r.y => 1,
+            y if y >= r.bottom() => -1,
+            _ => return,
+        };
+        match target {
+            Target::Term(sid) => self.scroll_term(sid, up),
+            Target::Doc => {
+                if let Some(d) = self.doc() {
+                    d.scroll_by(-up as i64);
+                }
+            }
+        }
+        self.drag(at);
+    }
+
+    /// Finishes the selection and lets the kept output through.
+    fn end_press(&mut self) -> Option<Press> {
+        if let Some(mut s) = self.sel.take() {
+            let text = match s.text.take() {
+                Some(t) => t,
+                None => {
+                    let t = self.selected_text(s.target, s.start, s.end);
+                    if !t.trim().is_empty() {
+                        self.copy = Some(t.clone());
+                        self.say(t!("Copied"), false);
+                    }
+                    t
+                }
+            };
+            if !text.trim().is_empty() {
+                s.text = Some(text);
+                self.sel = Some(s);
+            }
+        }
+        let p = self.press.take();
+        for (sid, kind, data) in std::mem::take(&mut self.held) {
+            if let Some(t) = self.terms.get_mut(&sid) {
+                t.feed(kind, &data);
+            }
+        }
+        p
+    }
+
+    fn release(&mut self, at: Position) {
+        let Some(p) = self.end_press().filter(|p| !p.dragged) else {
+            return;
+        };
+        if let Some(url) = p.link {
+            return self.open_link(url);
+        }
+        let (Target::Term(sid), true) = (p.target, p.same) else {
+            return;
+        };
+        let alive = self
+            .session(sid)
+            .is_some_and(|s| s.status != Status::Exited);
+        // The first click selects, the second starts input, after that the agent gets the mouse.
+        if let (true, Some(r)) = (self.typing, self.area_of(p.target)) {
+            self.forward_mouse(sid, r, at, 0, true);
+        }
+        self.typing = alive;
+    }
+
     fn mouse(&mut self, m: MouseEvent) {
         let at = Position::new(m.column, m.row);
+        self.hover = at;
         let wheel = match m.kind {
             MouseEventKind::ScrollUp => 3,
             MouseEventKind::ScrollDown => -3,
             _ => 0,
         };
+        match m.kind {
+            MouseEventKind::Drag(MouseButton::Left) => return self.drag(at),
+            MouseEventKind::Up(MouseButton::Left) => return self.release(at),
+            // The release went to the terminal, for example it opened a link itself.
+            MouseEventKind::Moved => {
+                self.end_press();
+                return;
+            }
+            MouseEventKind::Down(_) => {
+                self.end_press();
+                self.sel = None;
+                // Ctrl+click arrives as the right button on macOS.
+                if m.modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+                {
+                    if let Some(url) = self.link_at(at) {
+                        self.open_link(url);
+                    }
+                    return;
+                }
+            }
+            _ => {}
+        }
+        let click = matches!(m.kind, MouseEventKind::Down(MouseButton::Left));
+        if click {
+            if let Some(t) = self.target_at(at) {
+                self.press(t, at);
+                self.files.reading |= self.modal.is_none() && t == Target::Doc;
+                return;
+            }
+        }
         if let Some(modal) = &mut self.modal {
             if let (Modal::Doc(d), true) = (modal, wheel != 0) {
                 d.scroll_by(-wheel as i64);
             }
             return;
         }
-        let click = matches!(m.kind, MouseEventKind::Down(MouseButton::Left));
         if click {
             if self.areas.lang.contains(at) {
                 self.modal = Some(Modal::Lang(i18n::current()));
@@ -1523,18 +1823,7 @@ impl App {
                 else {
                     return;
                 };
-                if click {
-                    let same = self.selected == Some(sid);
-                    self.selected = Some(sid);
-                    let alive = self
-                        .session(sid)
-                        .is_some_and(|s| s.status != Status::Exited);
-                    // The first click selects, the second starts input, after that the agent gets the mouse.
-                    if self.typing && same {
-                        self.forward_mouse(sid, r, at, 0, true);
-                    }
-                    self.typing = same && alive;
-                } else if wheel != 0 {
+                if wheel != 0 {
                     self.wheel_term(sid, r, at, wheel);
                 }
             }
@@ -1555,7 +1844,6 @@ impl App {
                 } else if self.areas.doc.contains(at) {
                     if let Some(d) = &mut self.files.doc {
                         d.scroll_by(-wheel as i64);
-                        self.files.reading |= click;
                     }
                 }
             }

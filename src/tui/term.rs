@@ -1,5 +1,6 @@
 //! Agent screen on the client side.
 
+use super::select::Row;
 use crate::proto::{FRAME_DATA, FRAME_SIZE, FRAME_SNAPSHOT};
 use crate::session::nz;
 use ratatui::buffer::Buffer;
@@ -57,16 +58,49 @@ impl Term {
         self.parser.screen_mut().set_scrollback(0);
     }
 
+    /// How many rows are hidden above if there is less room than rows. The cursor stays visible.
+    fn skip(&self, height: u16) -> u16 {
+        let (cur, _) = self.screen().cursor_position();
+        self.rows
+            .saturating_sub(height)
+            .min(cur.saturating_sub(height / 2))
+    }
+
+    /// Number of the first visible line, counted from the beginning of the history.
+    pub fn top(&self, height: u16) -> usize {
+        let s = self.screen();
+        s.scrollback_len() - s.scrollback() + self.skip(height) as usize
+    }
+
+    /// Lines from the history and the screen.
+    pub fn lines(&mut self, from: usize, to: usize) -> Vec<Row> {
+        let (cols, rows) = (self.cols, self.rows as usize);
+        let s = self.parser.screen_mut();
+        let (was, len) = (s.scrollback(), s.scrollback_len());
+        let mut out = vec![];
+        for n in from..to.min(len + rows) {
+            s.set_scrollback(len.saturating_sub(n));
+            let y = n.saturating_sub(len) as u16;
+            let cells = (0..cols).filter_map(|x| {
+                let c = s.cell(y, x).filter(|c| !c.is_wide_continuation())?;
+                let t = if c.has_contents() { c.contents() } else { " " };
+                Some((x, t.to_string()))
+            });
+            out.push(Row {
+                cells: cells.collect(),
+                wrapped: s.row_wrapped(y),
+                from: 0,
+                edge: Some(cols),
+            });
+        }
+        s.set_scrollback(was);
+        out
+    }
+
     /// Draws the screen and returns the cursor position. If there is less room than rows, the bottom is visible.
     pub fn draw(&self, area: Rect, buf: &mut Buffer) -> Option<Position> {
         let s = self.screen();
-        let skip = if self.rows > area.height {
-            // Keep the cursor in the visible part.
-            let (cur, _) = s.cursor_position();
-            (self.rows - area.height).min(cur.saturating_sub(area.height / 2))
-        } else {
-            0
-        };
+        let skip = self.skip(area.height);
         for y in 0..area.height.min(self.rows) {
             for x in 0..area.width.min(self.cols) {
                 let Some(cell) = s.cell(y + skip, x) else {

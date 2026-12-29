@@ -334,5 +334,14 @@
  "Continue": "계속",
  "Back": "뒤로",
  "Message to the agent": "에이전트에게 보낼 메시지",
- "Send": "보내기"
+ "Send": "보내기",
+ "drag": "드래그",
+ "select text and copy it": "텍스트 선택 및 복사",
+ "open the link": "링크 열기",
+ "Cmd+click": "Cmd+클릭",
+ "Ctrl+click": "Ctrl+클릭",
+ "Copied": "복사됨",
+ "Link copied": "링크 복사됨",
+ "Opening {url}": "{url} 여는 중",
+ "could not open the link: {error}": "링크를 열 수 없습니다: {error}"
 }

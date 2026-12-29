@@ -334,5 +334,14 @@
  "Continue": "Продовжити",
  "Back": "Назад",
  "Message to the agent": "Повідомлення агенту",
- "Send": "Надіслати"
+ "Send": "Надіслати",
+ "drag": "протягнути",
+ "select text and copy it": "виділити текст і скопіювати",
+ "open the link": "відкрити посилання",
+ "Cmd+click": "Cmd+клік",
+ "Ctrl+click": "Ctrl+клік",
+ "Copied": "Скопійовано",
+ "Link copied": "Посилання скопійовано",
+ "Opening {url}": "Відкриваю {url}",
+ "could not open the link: {error}": "не вдалося відкрити посилання: {error}"
 }

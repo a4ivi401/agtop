@@ -334,5 +334,14 @@
  "Continue": "Tiếp tục",
  "Back": "Quay lại",
  "Message to the agent": "Tin nhắn cho tác nhân",
- "Send": "Gửi"
+ "Send": "Gửi",
+ "drag": "kéo",
+ "select text and copy it": "chọn văn bản và sao chép",
+ "open the link": "mở liên kết",
+ "Cmd+click": "Cmd+nhấp",
+ "Ctrl+click": "Ctrl+nhấp",
+ "Copied": "Đã sao chép",
+ "Link copied": "Đã sao chép liên kết",
+ "Opening {url}": "Đang mở {url}",
+ "could not open the link: {error}": "không thể mở liên kết: {error}"
 }

@@ -1,6 +1,7 @@
 //! Drawing. Changes only the line cache and the mouse areas.
 
 use super::app::*;
+use super::select::{self, Target};
 use super::{logo, theme};
 use crate::i18n;
 use crate::proto::*;
@@ -527,6 +528,8 @@ fn tile(app: &mut App, f: &mut Frame, area: Rect, sid: u32) {
     app.areas.tiles.push((inner, sid));
     let Some(t) = app.terms.get(&sid) else { return };
     let cursor = t.draw(inner, f.buffer_mut());
+    let top = t.top(inner.height);
+    text_marks(app, f, Target::Term(sid), inner, top, 0);
     if s.status == Status::Exited {
         let code = s.exit_code.unwrap_or(0);
         let text = if code == 0 {
@@ -747,6 +750,7 @@ fn files(app: &mut App, f: &mut Frame, area: Rect) {
                 );
             }
         }
+        doc_marks(app, f);
     }
 }
 
@@ -783,6 +787,45 @@ fn document(
         inner,
     );
     inner
+}
+
+fn doc_marks(app: &mut App, f: &mut Frame) {
+    let d = match &app.modal {
+        Some(Modal::Doc(d)) => Some(&**d),
+        _ => app.files.doc.as_ref(),
+    };
+    let Some((top, shift)) = d.map(|d| (d.scroll, d.shift.min(5000) as u16)) else {
+        return;
+    };
+    text_marks(app, f, Target::Doc, app.areas.doc, top, shift);
+}
+
+/// Links and the selected text over a drawn terminal or document.
+fn text_marks(app: &mut App, f: &mut Frame, t: Target, area: Rect, top: usize, shift: u16) {
+    let first = top.saturating_sub(5);
+    let rows = app.rows_of(t, first, top + area.height as usize + 5);
+    let view = select::Frame {
+        area,
+        rows: &rows,
+        first,
+        top,
+        shift,
+    };
+    view.links(f.buffer_mut(), app.hover, &mut app.areas.links);
+    let Some(s) = app.sel.clone().filter(|s| s.target == t) else {
+        return;
+    };
+    // The agent has redrawn this place, the mark would be over other text.
+    if s.text
+        .is_some_and(|was| app.selected_text(t, s.start, s.end) != was)
+    {
+        app.sel = None;
+        return;
+    }
+    let style = Style::new()
+        .bg(theme::MARK_BG)
+        .remove_modifier(Modifier::REVERSED);
+    view.highlight(f.buffer_mut(), s.start, s.end, style);
 }
 
 // ---------- branches ----------
@@ -1367,6 +1410,7 @@ fn modal(app: &mut App, f: &mut Frame, area: Rect) {
     let Some(mut m) = app.modal.take() else {
         return;
     };
+    app.areas.links.clear();
     match &mut m {
         Modal::Help => help(app, f, area),
         Modal::Phone => phone(app, f, area),
@@ -1398,11 +1442,14 @@ fn modal(app: &mut App, f: &mut Frame, area: Rect) {
                 area.height.saturating_sub(2),
             );
             f.render_widget(Clear, r);
-            document(d, t!("this is how the merge looks, Esc closes"), true, f, r);
+            app.areas.doc = document(d, t!("this is how the merge looks, Esc closes"), true, f, r);
         }
         Modal::New(n) => new_agent(app, n, f, area),
     }
     app.modal = Some(m);
+    if matches!(app.modal, Some(Modal::Doc(_))) {
+        doc_marks(app, f);
+    }
 }
 
 fn new_agent(app: &App, n: &NewAgent, f: &mut Frame, area: Rect) {
@@ -1629,6 +1676,11 @@ fn phone(app: &App, f: &mut Frame, area: Rect) {
 
 fn help(app: &App, f: &mut Frame, area: Rect) {
     let leave = format!("Ctrl+{}", app.leave_key.to_ascii_uppercase());
+    let click = if cfg!(target_os = "macos") {
+        t!("Cmd+click")
+    } else {
+        t!("Ctrl+click")
+    };
     let groups: [(&str, Vec<(&str, &str)>); 4] = [
         (
             t!("Everywhere"),
@@ -1638,6 +1690,8 @@ fn help(app: &App, f: &mut Frame, area: Rect) {
                 ("p", t!("add a project")),
                 ("w", t!("phone access")),
                 ("L", t!("language")),
+                (t!("drag"), t!("select text and copy it")),
+                (click, t!("open the link")),
                 ("q", t!("quit, the agents keep working")),
             ],
         ),
@@ -1674,12 +1728,14 @@ fn help(app: &App, f: &mut Frame, area: Rect) {
             ],
         ),
     ];
+    let keys = groups.iter().flat_map(|g| &g.1);
+    let col = keys.map(|(k, _)| k.width()).max().unwrap_or(0) + 2;
     let mut l = vec![];
     for (t, keys) in groups {
         l.push(Line::styled(format!(" {t}"), bold(theme::BLUE)));
         for (k, d) in keys {
             l.push(Line::from(vec![
-                Span::styled(format!("   {k:<9}"), bold(theme::ACCENT)),
+                Span::styled(format!("   {}", i18n::pad(k, col)), bold(theme::ACCENT)),
                 Span::styled(d.to_string(), fg(theme::TEXT)),
             ]));
         }
@@ -1693,6 +1749,7 @@ fn help(app: &App, f: &mut Frame, area: Rect) {
 mod tests {
     use super::*;
     use crate::tui::viewer::{Body, Doc};
+    use crossterm::event::{Event, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -1868,5 +1925,85 @@ mod tests {
         assert_eq!(cut("привет", 4), "при…");
         assert_eq!(cut_left("привет", 4), "…вет");
         assert!(qr("http://100.64.0.1:7717/#abc").len() > 10);
+    }
+
+    fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
+        a.event(Event::Mouse(MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    #[test]
+    fn select_text_and_open_links() {
+        const LEFT: MouseButton = MouseButton::Left;
+        let mut a = sample();
+        a.view = View::Agents;
+        let sid = a.state.sessions[0].sid;
+        a.selected = Some(sid);
+        a.typing = false;
+        let mut term = crate::tui::term::Term::new();
+        term.feed(0, b"first line\r\nsee https://a.io/x now\r\n");
+        a.terms.insert(sid, term);
+        let mut t = Terminal::new(TestBackend::new(120, 40)).unwrap();
+        t.draw(|f| draw(&mut a, f)).unwrap();
+        let r = a.areas.tiles.iter().find(|t| t.1 == sid).unwrap().0;
+        assert_eq!(a.areas.links[0].1, "https://a.io/x");
+        assert_eq!(a.areas.links[0].0, Rect::new(r.x + 4, r.y + 1, 14, 1));
+
+        // Output that arrives during the selection waits for its end.
+        mouse(&mut a, MouseEventKind::Down(LEFT), r.x + 6, r.y);
+        let mut frame = sid.to_le_bytes().to_vec();
+        frame.extend(b"\0late");
+        a.frame(&frame);
+        mouse(&mut a, MouseEventKind::Drag(LEFT), r.x + 2, r.y + 1);
+        assert!(!a.terms[&sid].screen().contents().contains("late"));
+        mouse(&mut a, MouseEventKind::Up(LEFT), r.x + 2, r.y + 1);
+        assert!(a.terms[&sid].screen().contents().contains("late"));
+        assert_eq!(a.copy.take().as_deref(), Some("line\nsee"));
+        assert!(!a.typing, "selecting is not a click");
+        t.draw(|f| draw(&mut a, f)).unwrap();
+        assert_eq!(t.backend().buffer()[(r.x + 7, r.y)].bg, theme::MARK_BG);
+
+        // The mark disappears when the text under it changes.
+        frame.truncate(4);
+        frame.extend(b"\0\x1b[H\x1b[2Jother");
+        a.frame(&frame);
+        t.draw(|f| draw(&mut a, f)).unwrap();
+        assert!(a.sel.is_none() && a.areas.links.is_empty());
+
+        // A plain click still starts input.
+        mouse(&mut a, MouseEventKind::Down(LEFT), r.x + 1, r.y);
+        mouse(&mut a, MouseEventKind::Up(LEFT), r.x + 1, r.y);
+        assert!(a.typing && a.copy.is_none());
+    }
+
+    #[test]
+    fn select_in_a_document() {
+        let mut a = sample();
+        a.view = View::Files;
+        let code = "let a = 1;\nlet b = 2; // https://b.io\n";
+        a.files.doc = Some(Doc::new("x.rs", Body::Code(code.into())));
+        let mut t = Terminal::new(TestBackend::new(140, 40)).unwrap();
+        t.draw(|f| draw(&mut a, f)).unwrap();
+        let r = a.areas.doc;
+        assert_eq!(a.areas.links[0].1, "https://b.io");
+        // Line numbers are not copied.
+        mouse(&mut a, MouseEventKind::Down(MouseButton::Left), r.x, r.y);
+        mouse(
+            &mut a,
+            MouseEventKind::Drag(MouseButton::Left),
+            r.x + 17,
+            r.y + 1,
+        );
+        mouse(
+            &mut a,
+            MouseEventKind::Up(MouseButton::Left),
+            r.x + 17,
+            r.y + 1,
+        );
+        assert_eq!(a.copy.as_deref(), Some("let a = 1;\nlet b = 2;"));
     }
 }

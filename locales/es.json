@@ -334,5 +334,14 @@
  "Continue": "Continuar",
  "Back": "Atrás",
  "Message to the agent": "Mensaje al agente",
- "Send": "Enviar"
+ "Send": "Enviar",
+ "drag": "arrastrar",
+ "select text and copy it": "seleccionar texto y copiarlo",
+ "open the link": "abrir el enlace",
+ "Cmd+click": "Cmd+clic",
+ "Ctrl+click": "Ctrl+clic",
+ "Copied": "Copiado",
+ "Link copied": "Enlace copiado",
+ "Opening {url}": "Abriendo {url}",
+ "could not open the link: {error}": "no se pudo abrir el enlace: {error}"
 }

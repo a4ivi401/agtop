@@ -3,6 +3,7 @@
 mod app;
 mod keys;
 mod logo;
+mod select;
 mod term;
 pub mod theme;
 mod view;
@@ -79,6 +80,15 @@ pub async fn run(project: Option<PathBuf>, leave_key: char) -> Result<()> {
         if std::mem::take(&mut app.bell) {
             stdout().write_all(b"\x07")?;
             stdout().flush()?;
+        }
+        if let Some(t) = app.copy.take() {
+            select::copy(&t)?;
+        }
+        if let Some(u) = app.open.take() {
+            if let Err(e) = select::open(&u) {
+                app.say(t!("could not open the link: {error}", error = e), true);
+                app.dirty = true;
+            }
         }
         for (cmd, pending) in std::mem::take(&mut app.outbox) {
             let id = client.send(cmd).await?;

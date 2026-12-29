@@ -334,5 +334,14 @@
  "Continue": "再開",
  "Back": "戻る",
  "Message to the agent": "エージェントへのメッセージ",
- "Send": "送信"
+ "Send": "送信",
+ "drag": "ドラッグ",
+ "select text and copy it": "テキストを選択してコピー",
+ "open the link": "リンクを開く",
+ "Cmd+click": "Cmd+クリック",
+ "Ctrl+click": "Ctrl+クリック",
+ "Copied": "コピーしました",
+ "Link copied": "リンクをコピーしました",
+ "Opening {url}": "{url} を開いています",
+ "could not open the link: {error}": "リンクを開けませんでした: {error}"
 }
