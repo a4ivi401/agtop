@@ -1,6 +1,6 @@
 //! Background process: owns the agents, runs commands, broadcasts the state.
 
-use crate::config::{self, AgentDef, Config, Saved};
+use crate::config::{self, AgentDef, Config, Saved, WebNetwork};
 use crate::proto::*;
 use crate::session::{Session, SpawnOpts};
 use crate::{git, highlight, i18n, limits, markdown, web};
@@ -209,7 +209,7 @@ async fn web_loop(d: Arc<Daemon>) {
             continue;
         }
         match web_bind(&d).await {
-            Ok((listener, addr)) => {
+            Ok((listener, addr, lan)) => {
                 d.set_web(|w| {
                     w.url = Some(format!("http://{addr}/"));
                     w.error = None;
@@ -218,11 +218,18 @@ async fn web_loop(d: Arc<Daemon>) {
                     daemon: d.clone(),
                     local: false,
                 });
+                let app = match lan {
+                    Some(l) => web::only_from(app, l),
+                    None => app,
+                };
+                let app = app.into_make_service_with_connect_info::<SocketAddr>();
                 tokio::select! {
                     r = axum::serve(listener, app) => {
                         if let Err(e) = r { d.set_web(|w| w.error = Some(e.to_string())) }
                     }
                     _ = d.kick_web.notified() => {}
+                    // The computer moved to another network: serve on the new address.
+                    _ = lan_changed(lan) => {}
                 }
                 d.set_web(|w| w.url = None);
             }
@@ -240,19 +247,36 @@ async fn web_loop(d: Arc<Daemon>) {
     }
 }
 
-async fn web_bind(d: &Daemon) -> Result<(tokio::net::TcpListener, SocketAddr)> {
-    let ip = match &d.cfg.web.bind {
-        Some(b) => b.parse().context(later!(
-            "web.bind in config.toml does not look like an address"
-        ))?,
-        None => web::tailscale_ip().await?,
+async fn lan_changed(lan: Option<web::Lan>) {
+    let Some(old) = lan else {
+        return std::future::pending().await;
+    };
+    while web::lan().is_ok_and(|now| now == old) {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+
+/// The network is returned only when access must be limited to it.
+async fn web_bind(d: &Daemon) -> Result<(tokio::net::TcpListener, SocketAddr, Option<web::Lan>)> {
+    let (ip, lan) = match (&d.cfg.web.bind, d.cfg.web.network) {
+        (Some(b), _) => {
+            let ip = b.parse().context(later!(
+                "web.bind in config.toml does not look like an address"
+            ))?;
+            (ip, None)
+        }
+        (None, WebNetwork::Wifi) => {
+            let lan = web::lan()?;
+            (lan.ip.into(), Some(lan))
+        }
+        (None, WebNetwork::Tailscale) => (web::tailscale_ip().await?, None),
     };
     let addr = SocketAddr::new(ip, d.cfg.web.port);
     let l = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| later!("address {addr} is busy or unavailable", addr = addr))?;
     let addr = l.local_addr()?;
-    Ok((l, addr))
+    Ok((l, addr, lan))
 }
 
 // ---------- state ----------

@@ -8,7 +8,7 @@
 ![Rust](https://img.shields.io/badge/built_with-Rust-d97757?style=flat-square&logo=rust&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-macOS-7ab0f5?style=flat-square&logo=apple&logoColor=white)
 ![Interface](https://img.shields.io/badge/interface-terminal_%2B_phone-8ccf8a?style=flat-square)
-![Tailscale](https://img.shields.io/badge/remote-Tailscale-c792ea?style=flat-square&logo=tailscale&logoColor=white)
+![Wi-Fi](https://img.shields.io/badge/remote-Wi--Fi-c792ea?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-16-f2cc60?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6fd6d0?style=flat-square)](LICENSE)
 
@@ -96,14 +96,18 @@ In the files screen, `d` switches between the file and its changes, `u` shows ch
 <img src="docs/phone-terminal.png" alt="Answering an agent from a phone" width="260">
 </div>
 
-1. Turn on [Tailscale](https://tailscale.com) on the computer and the phone.
+1. Connect the phone to the same Wi-Fi as the computer.
 2. In agtop, press `w`, then `Enter`.
 3. Scan the QR code.
 
 > [!WARNING]
 > The code gives full access to your agents, so do not share it. To replace the key, run `agtop stop` and delete `~/.agtop/token`.
 
-By default, the page is served only on your Tailscale address and requires the key from the code.
+The page is served only on the local network address, answers only devices from the same network and requires the key from the code. When the computer joins another network, the address changes, so scan the code again.
+
+The connection is plain HTTP, so use it only in a Wi-Fi you trust. If the page does not open, check that the phone is not on a guest network, that a VPN on it is not blocking local addresses, and that the router does not isolate devices from each other.
+
+To reach the agents from anywhere, turn on [Tailscale](https://tailscale.com) on both devices and set `network = "tailscale"` in the `[web]` section. The page is then served only on the Tailscale address.
 
 ## Limits
 
@@ -135,6 +139,7 @@ limits_interval = 300                        # seconds
 limits_online = true
 
 [web]
+network = "wifi"                             # or "tailscale"
 port = 7717
 
 # Your own agent. With a built-in id, only the given fields change.

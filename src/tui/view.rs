@@ -1582,13 +1582,7 @@ fn phone(app: &App, f: &mut Frame, area: Rect) {
             );
             l.push(Line::raw(""));
             l.push(Line::styled(url.clone(), fg(theme::BLUE)).centered());
-            l.push(
-                Line::styled(
-                    t!("The phone must be in your Tailscale network"),
-                    fg(theme::MUTED),
-                )
-                .centered(),
-            );
+            l.push(Line::styled(crate::web::hint(url), fg(theme::MUTED)).centered());
             l.push(
                 Line::styled(
                     t!("The code gives full access to the agents, do not show it"),
@@ -1612,7 +1606,7 @@ fn phone(app: &App, f: &mut Frame, area: Rect) {
             l.push(Line::raw(""));
             l.push(
                 Line::styled(
-                    t!("You can control the agents from a phone over Tailscale."),
+                    t!("You can control the agents from a phone."),
                     fg(theme::TEXT),
                 )
                 .centered(),
